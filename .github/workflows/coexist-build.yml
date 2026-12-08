@@ -21,6 +21,27 @@ jobs:
       - name: setup build env
         uses: ./.github/actions/setup-build
 
+      - name: rewrite package name for coexist
+        run: |
+          set -e
+          # 1) Kotlin 里“恰好等于包名”的常量（MODULE_PACKAGE / ETA_PACKAGE / APP_PACKAGE / ownPackage 默认值）
+          find app/src/main/kotlin -name '*.kt' -print0 | xargs -0 sed -i 's/= "io\.github\.mangi\.eta"/= "io.github.mangi.eta.a13"/g'
+          # 2) Kotlin 里 action / extra / IPC bind 字符串前缀，避免两包广播串扰
+          find app/src/main/kotlin -name '*.kt' -print0 | xargs -0 sed -i \
+            -e 's/"io\.github\.mangi\.eta\.action\./"io.github.mangi.eta.a13.action./g' \
+            -e 's/"io\.github\.mangi\.eta\.extra\./"io.github.mangi.eta.a13.extra./g' \
+            -e 's/"io\.github\.mangi\.eta\.agent\.runtime\.BIND"/"io.github.mangi.eta.a13.agent.runtime.BIND"/g'
+          # 3) Manifest 里的自定义权限名与 provider authority（authority 必须全局唯一，否则无法并存安装）
+          sed -i 's/io\.github\.mangi\.eta\.permission\.CONTROL_ACCESSIBILITY_PROTECTION/io.github.mangi.eta.a13.permission.CONTROL_ACCESSIBILITY_PROTECTION/g' app/src/main/AndroidManifest.xml
+          sed -i 's/io\.github\.mangi\.eta\.accessibility\.health/io.github.mangi.eta.a13.accessibility.health/g' app/src/main/AndroidManifest.xml
+          # 4) 校验：不应再有“恰好等于旧包名”的字符串常量
+          echo "=== residual bare package constants (should be empty) ==="
+          if grep -rn '= "io.github.mangi.eta"' app/src/main/kotlin; then
+            echo "ERROR: residual bare package constant found"; exit 1
+          fi
+          echo "=== manifest package refs ==="
+          grep -n 'io.github.mangi.eta' app/src/main/AndroidManifest.xml
+
       - name: chmod gradlew
         run: chmod +x gradlew
 
@@ -39,5 +60,5 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release view a13-coexist >/dev/null 2>&1 || \
-            gh release create a13-coexist --prerelease --title "Android 13 coexist" --notes "coexist build: io.github.mangi.eta.a13"
+            gh release create a13-coexist --prerelease --title "Android 13 coexist" --notes "applicationId io.github.mangi.eta.a13, coexists with stock Eta"
           gh release upload a13-coexist Eta-a13-coexist.apk --clobber
