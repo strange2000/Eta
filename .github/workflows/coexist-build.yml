@@ -1,0 +1,43 @@
+name: Android 13 coexist build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [a13-coexist]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5
+        with:
+          ref: a13-coexist
+          fetch-depth: 0
+
+      - name: setup build env
+        uses: ./.github/actions/setup-build
+
+      - name: chmod gradlew
+        run: chmod +x gradlew
+
+      - name: assemble debug
+        run: ./gradlew :app:assembleDebug --no-daemon
+
+      - name: rename apk
+        run: |
+          APK=$(find app/build/outputs/apk/debug -name '*.apk' | head -1)
+          cp "$APK" Eta-a13-coexist.apk
+          ls -l Eta-a13-coexist.apk
+          sha256sum Eta-a13-coexist.apk
+
+      - name: publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view a13-coexist >/dev/null 2>&1 || \
+            gh release create a13-coexist --prerelease --title "Android 13 coexist" --notes "coexist build: io.github.mangi.eta.a13"
+          gh release upload a13-coexist Eta-a13-coexist.apk --clobber
