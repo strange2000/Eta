@@ -39,12 +39,12 @@ android {
     ndkVersion = libs.versions.ndk.get()
 
     defaultConfig {
-        applicationId = "io.github.mangi.eta"
+        applicationId = "io.github.mangi.eta.a13"
         minSdk = 33
         targetSdk = 37
         // versionCode 规则：yyyyMMdd + 两位当日序号（01 起），发版时随 versionName 一起手动递增。
         versionCode = 2026112501
-        versionName = "4.0.0"
+        versionName = "4.0.0-a13"
 
         ndk {
             // 同时过滤本地与依赖 AAR 的原生库，确保 APK 仅包含 ARM64。
@@ -124,10 +124,9 @@ android {
 
     testOptions {
         unitTests.isIncludeAndroidResources = true
-        // Robolectric 在高版本 JDK 下需要访问内部 API，参数只作用于测试 JVM。
+        // 恢复 Android 13 测试后 Robolectric 会同时加载 API 33/36 沙箱；
+        // 备份流式测试本身要处理数十兆字段，默认堆在混跑时容易 OOM。
         unitTests.all {
-            // 恢复 Android 13 测试后 Robolectric 会同时加载 API 33/36 沙箱；
-            // 备份流式测试本身要处理数十兆字段，默认堆在混跑时容易 OOM。
             it.maxHeapSize = "2g"
             it.jvmArgs(
                 "--add-opens=java.base/java.lang=ALL-UNNAMED",
