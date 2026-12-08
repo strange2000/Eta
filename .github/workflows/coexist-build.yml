@@ -59,6 +59,30 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release view a13-coexist >/dev/null 2>&1 || \
-            gh release create a13-coexist --prerelease --title "Android 13 coexist" --notes "applicationId io.github.mangi.eta.a13, coexists with stock Eta"
+          cat > RELEASE_NOTES.md <<'EOF'
+          ## Android 13 并存版（applicationId `io.github.mangi.eta.a13`）
+
+          基于 Eta v4.0.0 + WjyGod PR #335 的 Android 13 适配补丁构建，改包名使其可与正式版 Eta 并存安装。
+
+          ### 改动
+          - applicationId `io.github.mangi.eta` → `io.github.mangi.eta.a13`，版本名 `4.0.0-a13-coexist`
+          - 同步改掉 Kotlin 里等于包名的常量、action/extra/bind 前缀、Manifest 权限名与 provider authority（authority 必须全局唯一才能并存）
+          - namespace 保持 `io.github.mangi.eta`，类名与 Xposed 入口不受影响
+          - 基线 `a13-auto @ 635b8c61`（上游 main + A13 补丁 + IME 修复），非纯 android13-support
+
+          ### 安装与验证
+          - Debug 签名，包名与正式版不同，可直接并存安装，无需卸载正式版
+          - APK Manifest 已确认含 `.a13` 包名、authority、权限；类名仍为 `io.github.mangi.eta.*`
+          - 真机 Android 13 / MIUI 已与正式版 3.4.4 并存，官方 JSON 备份导入对话/角色/世界书/MEMORY.md/API key，6 个 skill 全部就位
+
+          ### 已知边界
+          - v4.0.0 删除了 COUI、Kimi Code/Web、小布/超级小爱接管、Gemini 语音选项等模块
+          - 无障碍/通知使用权/默认助理/文件权限需在新包名下重开；MCP bearer token 因 Keystore 隔离需重填
+          - 终端工作区、catalog、通知历史库、shared_prefs 属于 uid 隔离私有数据，不随官方备份迁移
+          EOF
+          if gh release view a13-coexist >/dev/null 2>&1; then
+            gh release edit a13-coexist --title "v4.0.0-a13-coexist · Android 13 并存版" --notes-file RELEASE_NOTES.md
+          else
+            gh release create a13-coexist --prerelease --title "v4.0.0-a13-coexist · Android 13 并存版" --notes-file RELEASE_NOTES.md
+          fi
           gh release upload a13-coexist Eta-a13-coexist.apk --clobber
