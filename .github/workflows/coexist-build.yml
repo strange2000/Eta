@@ -55,6 +55,22 @@ jobs:
           ls -l Eta-a13-coexist.apk
           sha256sum Eta-a13-coexist.apk
 
+      - name: rename app label and rebuild
+        run: |
+          set -e
+          # 只改显示名：桌面/设置里显示 "Eta A13"，与 "Eta" 区分
+          # 中文与默认 strings.xml 都改；applicationId/versionCode/签名不变，两个 APK 可互相覆盖
+          sed -i 's/<string name="app_name">Eta<\/string>/<string name="app_name">Eta A13<\/string>/' \
+            app/src/main/res/values/strings.xml \
+            app/src/main/res/values-b+zh+Hans/strings.xml
+          grep -n 'app_name' app/src/main/res/values/strings.xml app/src/main/res/values-b+zh+Hans/strings.xml | head
+          rm -rf app/build/outputs/apk/debug
+          .\/gradlew :app:assembleDebug --no-daemon
+          APK=$(find app/build/outputs/apk/debug -name '*.apk' | head -1)
+          cp "$APK" Eta-a13-renamed.apk
+          ls -l Eta-a13-renamed.apk
+          sha256sum Eta-a13-renamed.apk
+
       - name: publish release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -75,6 +91,11 @@ jobs:
           - APK Manifest 已确认含 `.a13` 包名、authority、权限；类名仍为 `io.github.mangi.eta.*`
           - 真机 Android 13 / MIUI 已与正式版 3.4.4 并存，官方 JSON 备份导入对话/角色/世界书/MEMORY.md/API key，6 个 skill 全部就位
 
+          ### 两个安装包（可互相覆盖）
+          Eta 仓库同一个 release 提供两个 APK，包名 `io.github.mangi.eta.a13`、签名、versionCode 都相同，仅显示名不同，可互相覆盖安装来回切换：
+          - `Eta-a13-coexist.apk`：显示名 "Eta"
+          - `Eta-a13-renamed.apk`：显示名 "Eta A13"（桌面/设置里便于区分）
+
           ### 已知边界
           - v4.0.0 删除了 COUI、Kimi Code/Web、小布/超级小爱接管、Gemini 语音选项等模块
           - 无障碍/通知使用权/默认助理/文件权限需在新包名下重开；MCP bearer token 因 Keystore 隔离需重填
@@ -86,3 +107,4 @@ jobs:
             gh release create a13-coexist --prerelease --title "v4.0.0-a13-coexist · Android 13 并存版" --notes-file RELEASE_NOTES.md
           fi
           gh release upload a13-coexist Eta-a13-coexist.apk --clobber
+          gh release upload a13-coexist Eta-a13-renamed.apk --clobber
