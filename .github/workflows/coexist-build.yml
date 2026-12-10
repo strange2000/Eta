@@ -21,6 +21,24 @@ jobs:
       - name: setup build env
         uses: ./.github/actions/setup-build
 
+      - name: 固定 Debug 签名密钥（缓存复用，保证每次构建签名一致）
+        uses: actions/cache@v4
+        id: debug-keystore
+        with:
+          path: ~/.android/debug.keystore
+          key: eta-coexist-debug-keystore-v1
+
+      - name: 生成 Debug 签名密钥（仅缓存未命中时）
+        if: steps.debug-keystore.outputs.cache-hit != 'true'
+        run: |
+          set -e
+          mkdir -p ~/.android
+          keytool -genkey -v -keystore ~/.android/debug.keystore \
+            -alias androiddebugkey -storepass android -keypass android \
+            -keyalg RSA -keysize 2048 -validity 30000 \
+            -dname "CN=Android Debug,O=Android,C=US" 2>/dev/null
+          sha256sum ~/.android/debug.keystore
+
       - name: rewrite package name for coexist
         run: |
           set -e
